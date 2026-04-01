@@ -33,9 +33,8 @@ public class Intake extends SubsystemBase {
   private double encoderConstant;
   private double encoderDownPos;
   private Trigger startSpinning;
-
   public Intake() {
-
+    mRequest.withSlot(0);
     moveToFloorTalonFX = new TalonFX(Constants.talonIntakeCon.INTAKE_MOTOR_ID);
 
     absoluteEncoder = new DutyCycleEncoder(Constants.talonIntakeCon.ENCODER_ID_CONSTANT);
@@ -55,8 +54,8 @@ public class Intake extends SubsystemBase {
      * then divide it by 0.095(found by testing)
      * to get our position we want
      */
-    moveToFloorTalonFX.setPosition(Math.abs(absoluteEncoder.get() - encoderConstant) / 0.095);
-
+    moveToFloorTalonFX.setPosition((absoluteEncoder.get() - encoderConstant) / 0.0475);
+    
     startSpinning = new Trigger(() -> goalPos());
 
   }
@@ -92,7 +91,7 @@ public class Intake extends SubsystemBase {
    *         up and stop spinning
    */
   public Command intakeUp() {
-    return new SequentialCommandGroup(new InstantCommand(() -> setGoal(encoderConstant)).andThen(intakeUpCommand()));
+    return new SequentialCommandGroup(new InstantCommand(() -> setGoal(encoderConstant + 0.05)).andThen(intakeUpCommand()));
   }
 
   /**
@@ -104,7 +103,7 @@ public class Intake extends SubsystemBase {
      * Test deadline v Parrellel
      */
 
-    return Commands.parallel(movingMotor(81), spinMotor(0.32));
+    return Commands.parallel(movingMotor(82), spinMotor(0.32));
   }
 
   /**
@@ -147,42 +146,27 @@ public class Intake extends SubsystemBase {
         },
         () -> goalPos(),
         this);
-
-    // **** Try This ////////////////////////////
-
-    // return new FunctionalCommand(
-    // // OnInit
-    // () -> moveToFloorTalonFX.setControl(mRequest.withPosition(goalAmount)),
-
-    // // OnExecute
-    // () -> {},
-
-    // //OnEnd
-    // interrupted -> moveToFloorTalonFX.stopMotor(),
-
-    // // isFinished
-
-    // () -> goalPos(),
-
-    // this
-    // );
-
-    ///////////////////////////////////////////////////////
   }
 
   /**
    * 
    * @return A Boolean to say if were near our goal pos
+   * 
    */
   private boolean goalPos() {
 
-    if (isNear(getGoal(), absoluteEncoder.get(), 0.03)) {
-      return true;
-    }
-    return false;
+    return isNear(getGoal(), absoluteEncoder.get(), 0.01);
+    
 
   }
-
+  /**
+   * 
+   * @param valueToCheck the goal 
+   * @param checkingValue the current value
+   * @param tolerance the tolerance in decimal form from percent
+   * @return if were near our goal
+   */
+  //Currently have it set at 5% tolerance
   private boolean isNear(double valueToCheck, double checkingValue, double tolerance) {
     return Math.abs(valueToCheck - checkingValue) <= tolerance;
 
@@ -192,8 +176,9 @@ public class Intake extends SubsystemBase {
   public void periodic() {
     SmartDashboard.putNumber("encoder value", absoluteEncoder.get());
     SmartDashboard.putNumber("Position of Motor", moveToFloorTalonFX.getPosition().getValueAsDouble());
-    SmartDashboard.putNumber("Spin motor speed", spinningMotor.getDutyCycle().getValueAsDouble());
     SmartDashboard.putNumber("goal target", getGoal());
+
+    
   }
 
 }

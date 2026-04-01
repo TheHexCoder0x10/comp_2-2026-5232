@@ -8,23 +8,25 @@ package frc.robot.subsystems;
 import java.util.ArrayList;
 import java.util.List;
 import com.ctre.phoenix6.swerve.SwerveRequest;
+
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.controller.LTVUnicycleController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.trajectory.Trajectory;
 import edu.wpi.first.math.trajectory.TrajectoryConfig;
 import edu.wpi.first.math.trajectory.TrajectoryGenerator;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.ParallelCommandGroup;
-import edu.wpi.first.wpilibj2.command.ParallelRaceGroup;
+import edu.wpi.first.wpilibj2.command.FunctionalCommand;
+import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.SwerveControllerCommand;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
 
 public class Auto extends SubsystemBase {
   /** Creates a new Auto. */
@@ -44,7 +46,7 @@ public class Auto extends SubsystemBase {
   public List<Translation2d> mList;
   public ArrayList<Translation2d> mArrayList = new ArrayList<>();
   private boolean set;
-  private int i;
+  Trigger mTrigger;
 
   public Auto(CommandSwerveDrivetrain drivetrain, SwerveRequest.FieldCentric mCentric) {
     drivetrainAuto = drivetrain;
@@ -53,8 +55,9 @@ public class Auto extends SubsystemBase {
     set = false;
     // we can tune this some more when we are at arc field
     // this is for path of the auto from start to where we want to be
-    ltvController = new LTVUnicycleController(VecBuilder.fill(0.0625, 0.125, 2.0), VecBuilder.fill(1.0, 2.0), 0.02, 9);
+    ltvController = new LTVUnicycleController(0.2);
     goalPose2d = new Pose2d();
+    mTrigger = new Trigger(()->checking(currentPose2d, goalPose2d));
   }
 
   /**
@@ -76,9 +79,11 @@ public class Auto extends SubsystemBase {
      * might end up having the list of get passed in but for now we are just having
      * the point to go through be the starting point
      */
-    SmartDashboard.putNumber("interior waypoint x", mInteriorPoints.get(0).getX());
+    
     Trajectory extrajectory = TrajectoryGenerator.generateTrajectory(c, mInteriorPoints, g, trajectoryConfig);
-    time = Timer.getFPGATimestamp();
+   
+      time = Timer.getFPGATimestamp();
+      
     return extrajectory;
   }
 
@@ -90,19 +95,32 @@ public class Auto extends SubsystemBase {
    *         rotations of our drivetrain
    */
   private ChassisSpeeds mGenSpeeds(Trajectory tj, LTVUnicycleController cont) {
-
+    
     chassisSpeeds = cont.calculate(currentPose2d, tj.sample(Timer.getFPGATimestamp() - time));
 
     return chassisSpeeds;
 
   }
-  private Commands followAuto(ChassisSpeeds mSpeeds){
-    rSpeed = mSpeeds.omegaRadiansPerSecond;
-    xSpeed = mSpeeds.vxMetersPerSecond;
-    ySpeed = mSpeeds.vyMetersPerSecond;
-    return null;
-    //new SwerveControllerCommand(null, null, null, null, null, null)
+  //#region follow auto
+  private Command followAuto(ChassisSpeeds mSpeeds){
+    
+    
+    
+   
+   // drivetrainAuto.getKinematics().desaturateWheelSpeeds(mDriveKinematics.toSwerveModuleStates(mSpeeds), 9);
+   return new FunctionalCommand(()->drivetrainAuto.setControl(drive.withVelocityX(mSpeeds.vxMetersPerSecond)), 
+  ()->drivetrainAuto.setControl(drive.withVelocityY(mSpeeds.vyMetersPerSecond).withRotationalRate(mSpeeds.omegaRadiansPerSecond)),
+    mTrigger-> {
+      if(mTrigger.booleanValue() ==true){
+        drivetrainAuto.setControl(drive.withRotationalRate(mSpeeds.omegaRadiansPerSecond));
+      }
+    },
+    ()->checking(currentPose2d, goalPose2d), 
+   drivetrainAuto,this);
+    
+   
   }
+  //#endregion
   /**
    * picks which auto to run
    * 
@@ -118,18 +136,27 @@ public class Auto extends SubsystemBase {
   public Command PickAutoToRun() {
 
     setValues();
-    return null;
+    Trajectory tj = trejGen(currentPose2d, goalPose2d);
+   chassisSpeeds = mGenSpeeds(tj,ltvController);
+   return new FunctionalCommand(()->drivetrainAuto.setControl(drive.withVelocityX(chassisSpeeds.vxMetersPerSecond)), 
+  ()->drivetrainAuto.setControl(drive.withVelocityY(chassisSpeeds.vyMetersPerSecond)),
+    mTrigger-> {
+      if(mTrigger.booleanValue() ==true){
+        drivetrainAuto.setControl(drive.withRotationalRate(chassisSpeeds.omegaRadiansPerSecond));
+      }
+    },
+    ()->checking(currentPose2d, goalPose2d), 
+   drivetrainAuto,this);
 
   }
 
   private void setValues() {
-    if (set == false) {
-      goalPose2d = new Pose2d(currentPose2d.getX() + 2, currentPose2d.getY(), Rotation2d.fromDegrees(0));
+    
+      goalPose2d = new Pose2d(currentPose2d.getX() + 8, currentPose2d.getY(), Rotation2d.fromDegrees(0));
       ArrayList<Translation2d> nList = new ArrayList<>();
       nList.add(new Translation2d(currentPose2d.getX() + 1, currentPose2d.getY()));
       setWaypoints(nList);
-      set = true;
-    }
+      
   }
 
   public void setWaypoints(ArrayList<Translation2d> nArrayList) {
@@ -144,22 +171,11 @@ public class Auto extends SubsystemBase {
    *                    rotation
    * @return returns a bool which decides whether or whether not to stop
    */
-  private Boolean checking(Pose2d c, Pose2d g, char typeToCheck) {
-    if (Character.compare(typeToCheck, 'x') == 0) {
-
-      if (c.getX() > g.getX()) {
-        SmartDashboard.putBoolean("type x", true);
-        return true;
-      }
-    } else if (Character.compare(typeToCheck, 'y') == 0) {
-      if (Math.abs(c.getY()) > Math.abs(g.getY()) + 0.25) {
-        return true;
-      }
-    } else if (Character.compare(typeToCheck, 'r') == 0) {
-      if (Math.abs(c.getRotation().getDegrees()) > Math.abs(g.getRotation().getDegrees()) + 3) {
-        return true;
-      }
+  private Boolean checking(Pose2d c, Pose2d g) {
+    if(c.getMeasureX().isNear(g.getMeasureX(), 0.05) && c.getMeasureY().isNear(g.getMeasureY(), 0.05)){
+    return true;
     }
+    
     return false;
   }
 

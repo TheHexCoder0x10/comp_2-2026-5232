@@ -6,6 +6,9 @@ package frc.robot;
 
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.MotionMagicExpoVoltage;
+import com.ctre.phoenix6.swerve.utility.PhoenixPIDController;
+
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
@@ -37,19 +40,20 @@ public final class Constants {
   public class talonIntakeCon {
     public static int ENCODER_ID_CONSTANT = 0;
     
-    public static double ENCODER_DOWN_POSITION = 0.99;
-    public static double ENCODER_STARTING_POSITION = 0.67;
+    public static double ENCODER_DOWN_POSITION = 0.79;
+    public static double ENCODER_STARTING_POSITION = 0.47;
     public static int INTAKE_MOTOR_ID = 8;
     public static final TalonFXConfiguration SPIN_MOTOR_CONFIG = new TalonFXConfiguration();
     public static int SPIN_MOTOR_ID = 55;
     public static final TalonFXConfiguration INTAKE_MOTOR_CONFIG = new TalonFXConfiguration();
     private static final MotionMagicConfigs MAGIC_CONFIGS = new MotionMagicConfigs();
+  
     // intake tooth is 16
     
     static {
       // Find these values in Tuner maybe or look at examples
-      MAGIC_CONFIGS.MotionMagicCruiseVelocity = 512;
-      MAGIC_CONFIGS.MotionMagicJerk = 2;
+      
+      
       
       // in case forget intake motor up and down is kP of 6 kD of 0.005
 
