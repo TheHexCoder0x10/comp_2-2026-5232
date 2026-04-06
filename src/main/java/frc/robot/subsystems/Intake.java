@@ -103,7 +103,7 @@ public class Intake extends SubsystemBase {
      * Test deadline v Parrellel
      */
 
-    return Commands.parallel(movingMotor(82), spinMotor(0.32));
+    return Commands.parallel(movingMotor(90), spinMotor(0.32));
   }
 
   /**

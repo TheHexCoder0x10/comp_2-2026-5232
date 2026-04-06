@@ -5,11 +5,17 @@
 
 package frc.robot.subsystems;
 
+import static edu.wpi.first.units.Units.Seconds;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+
 import com.ctre.phoenix6.swerve.SwerveRequest;
+import com.ctre.phoenix6.swerve.SwerveRequest.FieldCentric;
 
 import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.controller.HolonomicDriveController;
 import edu.wpi.first.math.controller.LTVUnicycleController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -19,9 +25,13 @@ import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.trajectory.Trajectory;
 import edu.wpi.first.math.trajectory.TrajectoryConfig;
 import edu.wpi.first.math.trajectory.TrajectoryGenerator;
+import edu.wpi.first.units.Units;
+import edu.wpi.first.units.measure.Time;
 import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.FunctionalCommand;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
@@ -31,9 +41,7 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 public class Auto extends SubsystemBase {
   /** Creates a new Auto. */
   private double time = 0;
-  private double xSpeed = 0;
-  private double ySpeed = 0;
-  private double rSpeed = 0;
+ 
   private ArrayList<Translation2d> mInteriorPoints;
   private boolean firstRunOfTraj = false;
   private Pose2d goalPose2d;
@@ -47,15 +55,15 @@ public class Auto extends SubsystemBase {
   public ArrayList<Translation2d> mArrayList = new ArrayList<>();
   private boolean set;
   Trigger mTrigger;
-
-  public Auto(CommandSwerveDrivetrain drivetrain, SwerveRequest.FieldCentric mCentric) {
-    drivetrainAuto = drivetrain;
-    drive = mCentric;
+  Trajectory tj;
+  public Auto(CommandSwerveDrivetrain drivetrain, FieldCentric mCentric) {
+    this.drivetrainAuto = drivetrain;
+    this.drive = mCentric;
     currentPose2d = drivetrainAuto.getState().Pose;
     set = false;
     // we can tune this some more when we are at arc field
     // this is for path of the auto from start to where we want to be
-    ltvController = new LTVUnicycleController(0.2);
+    ltvController = new LTVUnicycleController(0.02,3);
     goalPose2d = new Pose2d();
     mTrigger = new Trigger(()->checking(currentPose2d, goalPose2d));
   }
@@ -73,7 +81,7 @@ public class Auto extends SubsystemBase {
    * @param g - is our goal pose
    */
   private Trajectory trejGen(Pose2d c, Pose2d g) {
-    trajectoryConfig = new TrajectoryConfig(1, 1);
+    trajectoryConfig = new TrajectoryConfig(3, 1);
 
     /**
      * might end up having the list of get passed in but for now we are just having
@@ -97,26 +105,19 @@ public class Auto extends SubsystemBase {
   private ChassisSpeeds mGenSpeeds(Trajectory tj, LTVUnicycleController cont) {
     
     chassisSpeeds = cont.calculate(currentPose2d, tj.sample(Timer.getFPGATimestamp() - time));
-
+   
+    
     return chassisSpeeds;
 
   }
   //#region follow auto
-  private Command followAuto(ChassisSpeeds mSpeeds){
+  private void followAuto(ChassisSpeeds mSpeeds){
     
     
     
    
    // drivetrainAuto.getKinematics().desaturateWheelSpeeds(mDriveKinematics.toSwerveModuleStates(mSpeeds), 9);
-   return new FunctionalCommand(()->drivetrainAuto.setControl(drive.withVelocityX(mSpeeds.vxMetersPerSecond)), 
-  ()->drivetrainAuto.setControl(drive.withVelocityY(mSpeeds.vyMetersPerSecond).withRotationalRate(mSpeeds.omegaRadiansPerSecond)),
-    mTrigger-> {
-      if(mTrigger.booleanValue() ==true){
-        drivetrainAuto.setControl(drive.withRotationalRate(mSpeeds.omegaRadiansPerSecond));
-      }
-    },
-    ()->checking(currentPose2d, goalPose2d), 
-   drivetrainAuto,this);
+   drivetrainAuto.applyRequest(()->drive.withVelocityX(mSpeeds.vxMetersPerSecond));//.withVelocityY(mSpeeds.vyMetersPerSecond).withRotationalRate(mSpeeds.omegaRadiansPerSecond));
     
    
   }
@@ -135,24 +136,26 @@ public class Auto extends SubsystemBase {
 
   public Command PickAutoToRun() {
 
-    setValues();
-    Trajectory tj = trejGen(currentPose2d, goalPose2d);
-   chassisSpeeds = mGenSpeeds(tj,ltvController);
-   return new FunctionalCommand(()->drivetrainAuto.setControl(drive.withVelocityX(chassisSpeeds.vxMetersPerSecond)), 
-  ()->drivetrainAuto.setControl(drive.withVelocityY(chassisSpeeds.vyMetersPerSecond)),
-    mTrigger-> {
-      if(mTrigger.booleanValue() ==true){
-        drivetrainAuto.setControl(drive.withRotationalRate(chassisSpeeds.omegaRadiansPerSecond));
-      }
-    },
-    ()->checking(currentPose2d, goalPose2d), 
-   drivetrainAuto,this);
+    
+    if(firstRunOfTraj == false && DriverStationSim.getAutonomous() == true){
+      setValues();
 
+    tj = trejGen(currentPose2d, goalPose2d);
+    
+    firstRunOfTraj = true;
   }
-
+   
+  return 
+ drivetrainAuto.applyRequest(()->drive.withVelocityX(-mGenSpeeds(tj, ltvController).vxMetersPerSecond).withVelocityY(-mGenSpeeds(tj, ltvController).vyMetersPerSecond).withRotationalRate(0));
+  
+   
+  }
+  public void getSpeeds(){
+    PickAutoToRun();
+  }
   private void setValues() {
     
-      goalPose2d = new Pose2d(currentPose2d.getX() + 8, currentPose2d.getY(), Rotation2d.fromDegrees(0));
+      goalPose2d = new Pose2d(currentPose2d.getX() + 8, currentPose2d.getY()+2, drivetrainAuto.getRotation3d().toRotation2d());
       ArrayList<Translation2d> nList = new ArrayList<>();
       nList.add(new Translation2d(currentPose2d.getX() + 1, currentPose2d.getY()));
       setWaypoints(nList);
@@ -162,7 +165,9 @@ public class Auto extends SubsystemBase {
   public void setWaypoints(ArrayList<Translation2d> nArrayList) {
     mInteriorPoints = nArrayList;
   }
-
+  public boolean checking(){
+    return checking(currentPose2d, goalPose2d);
+  }
   /**
    * 
    * @param c           - the current pose
@@ -172,7 +177,7 @@ public class Auto extends SubsystemBase {
    * @return returns a bool which decides whether or whether not to stop
    */
   private Boolean checking(Pose2d c, Pose2d g) {
-    if(c.getMeasureX().isNear(g.getMeasureX(), 0.05) && c.getMeasureY().isNear(g.getMeasureY(), 0.05)){
+    if(c.getMeasureX().isNear(g.getMeasureX(), 0.05)  == true&& c.getMeasureY().isNear(g.getMeasureY(), 0.05) == true){
     return true;
     }
     
@@ -184,10 +189,6 @@ public class Auto extends SubsystemBase {
     // This method will be called once per scheduler run
     updatePose();
     SmartDashboard.putNumber("goal x", goalPose2d.getX());
-    // if (DriverStation.isAutonomous() && autoHasBeenPicked == true) {
-    // followAuto(mGenSpeeds(trajectory, ltvController));
-    // }
-    // SmartDashboard.putNumber("testing",
-    // drivetrainAuto.getState().Speeds.vxMetersPerSecond);
+     SmartDashboard.putNumber("goal y", goalPose2d.getY());
   }
 }

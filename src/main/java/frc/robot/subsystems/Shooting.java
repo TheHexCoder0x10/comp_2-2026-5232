@@ -11,10 +11,12 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
 
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.FunctionalCommand;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.wpilibj2.command.WaitCommand;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Constants;
 
@@ -47,7 +49,7 @@ public class Shooting extends SubsystemBase {
 
   public boolean checkMotorSpeed() {
 
-    if (upperShooter.getDutyCycle().getValueAsDouble() <= goalSpeedForDutyCycleUpper + goalSpeedForDutyCycleUpper * 0.05) {
+    if (Math.abs(upperShooter.getDutyCycle().getValueAsDouble()) >= Math.abs(goalSpeedForDutyCycleUpper) - (Math.abs(goalSpeedForDutyCycleUpper) * 0.05)) {
       return true;
     }
     return false;
@@ -62,26 +64,33 @@ public class Shooting extends SubsystemBase {
     return new FunctionalCommand(
         () -> {
         },
+        
         () -> upperShooter.setControl(mCycleOut.withOutput(-goalSpeedForDutyCycleUpper)),
 
         startBottomMotor -> {
           
-            
+          if(checkMotorSpeed() ==true){
             indexShooter.setControl(mCycleOut.withOutput(-goalSpeedForDutyCycleIndexer));
-          
+          }
         },
         startBottomMotor,
         this);
   }
+  public void slowDownUpper(double goalSpeed){
+     WaitCommand mCommand = new WaitCommand(0.1);
+    new SequentialCommandGroup(new InstantCommand(() -> indexShooter.setControl(mCycleOut.withOutput(0))),new InstantCommand(()->upperShooter.setControl(mCycleOut.withOutput(upperShooter.getDutyCycle().getValueAsDouble() + 0.05))).andThen(mCommand));
+    
 
+  }
   /**
    * A command to stop shooting our balls
    * 
    * @return a sequential command group with our commands
    */
   public Command stopShooting() {
-    return new SequentialCommandGroup(new InstantCommand(() -> upperShooter.setControl(mCycleOut.withOutput(0)))
-        .alongWith(new InstantCommand(() -> indexShooter.setControl(mCycleOut.withOutput(0)))));
+    return new SequentialCommandGroup(//new InstantCommand(() -> upperShooter.setControl(mCycleOut.withOutput(0)))
+        new InstantCommand(() -> indexShooter.setControl(mCycleOut.withOutput(0))),
+        new InstantCommand(()->upperShooter.setControl(mCycleOut.withOutput(-0.2))));
   }
 
   @Override
@@ -90,5 +99,6 @@ public class Shooting extends SubsystemBase {
     SmartDashboard.putNumber("Upper shooter speed", upperShooter.getDutyCycle().getValueAsDouble());
     SmartDashboard.putNumber("Lower shooter value", lowerShooter.getDutyCycle().getValueAsDouble());
     SmartDashboard.putNumber("Index shooter speed", indexShooter.getDutyCycle().getValueAsDouble());
+    SmartDashboard.putBoolean("checking motor speed",checkMotorSpeed());
   }
-}
+} 

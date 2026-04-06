@@ -41,7 +41,7 @@ public final class Constants {
     public static int ENCODER_ID_CONSTANT = 0;
     
     public static double ENCODER_DOWN_POSITION = 0.79;
-    public static double ENCODER_STARTING_POSITION = 0.47;
+    public static double ENCODER_STARTING_POSITION = 0.43;
     public static int INTAKE_MOTOR_ID = 8;
     public static final TalonFXConfiguration SPIN_MOTOR_CONFIG = new TalonFXConfiguration();
     public static int SPIN_MOTOR_ID = 55;
@@ -52,7 +52,10 @@ public final class Constants {
     
     static {
       // Find these values in Tuner maybe or look at examples
+      MAGIC_CONFIGS.MotionMagicJerk = 720;
+      MAGIC_CONFIGS.MotionMagicAcceleration = 180;
       
+
       
       
       // in case forget intake motor up and down is kP of 6 kD of 0.005
@@ -70,7 +73,8 @@ public final class Constants {
     public static final TalonFXConfiguration LOWER_MOTOR_CONFIG = new TalonFXConfiguration();
     public static final TalonFXConfiguration INDEX_MOTOR_CONFIG = new TalonFXConfiguration();
     //between -1 and 1
-    public static final double GOAL_SPEED_FOR_INDEX = 0.2;
+    //0.2 for lower 0.7 for upper
+    public static final double GOAL_SPEED_FOR_INDEX = 0.3;
     public static final double GOAL_SPEED_FOR_UPPER = 0.7;
     public static final int lowerShooter = 6;
     public static final int upperShooter = 1;
