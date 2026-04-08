@@ -40,8 +40,8 @@ public final class Constants {
   public class talonIntakeCon {
     public static int ENCODER_ID_CONSTANT = 0;
     
-    public static double ENCODER_DOWN_POSITION = 0.79;
-    public static double ENCODER_STARTING_POSITION = 0.43;
+    public static double ENCODER_DOWN_POSITION = 0.29;
+    public static double ENCODER_STARTING_POSITION = 0.94;
     public static int INTAKE_MOTOR_ID = 8;
     public static final TalonFXConfiguration SPIN_MOTOR_CONFIG = new TalonFXConfiguration();
     public static int SPIN_MOTOR_ID = 55;
@@ -63,6 +63,8 @@ public final class Constants {
       INTAKE_MOTOR_CONFIG.Slot0.kP = 2;
       INTAKE_MOTOR_CONFIG.Slot0.kI = 0;
       INTAKE_MOTOR_CONFIG.Slot0.kD = 0.03;
+      INTAKE_MOTOR_CONFIG.Slot0.kV = 0.1;
+      //INTAKE_MOTOR_CONFIG.Slot0.kV = 1;
       //INTAKE_MOTOR_CONFIG.Slot0.kV = 1;
       SPIN_MOTOR_CONFIG.Slot0.kP = 0.4;
     }
@@ -75,7 +77,7 @@ public final class Constants {
     //between -1 and 1
     //0.2 for lower 0.7 for upper
     public static final double GOAL_SPEED_FOR_INDEX = 0.3;
-    public static final double GOAL_SPEED_FOR_UPPER = 0.7;
+    public static final double GOAL_SPEED_FOR_UPPER = 0.75;
     public static final int lowerShooter = 6;
     public static final int upperShooter = 1;
     public static final int indexer = 3;
@@ -83,7 +85,7 @@ public final class Constants {
      UPPER_MOTOR_CONFIG.Slot0.kP = 0.4;
      LOWER_MOTOR_CONFIG.Slot0.kP = 0.4;
      INDEX_MOTOR_CONFIG.Slot0.kP = 0.4;
-
+      UPPER_MOTOR_CONFIG.Slot0.kA = 2;
 
     }
   }

@@ -33,7 +33,9 @@ public class Intake extends SubsystemBase {
   private double encoderConstant;
   private double encoderDownPos;
   private Trigger startSpinning;
+  private boolean downTargeted;
   public Intake() {
+    
     mRequest.withSlot(0);
     moveToFloorTalonFX = new TalonFX(Constants.talonIntakeCon.INTAKE_MOTOR_ID);
 
@@ -54,10 +56,13 @@ public class Intake extends SubsystemBase {
      * then divide it by 0.095(found by testing)
      * to get our position we want
      */
-    moveToFloorTalonFX.setPosition((absoluteEncoder.get() - encoderConstant) / 0.0475);
-    
+    if(absoluteEncoder.get() < encoderConstant){
+    moveToFloorTalonFX.setPosition(Math.abs(absoluteEncoder.get() - encoderConstant) / 0.095);
+    }else{
+       moveToFloorTalonFX.setPosition((absoluteEncoder.get() - encoderConstant) / 0.095);
+    }
     startSpinning = new Trigger(() -> goalPos());
-
+    setGoal(encoderDownPos);
   }
 
   /**
@@ -82,6 +87,7 @@ public class Intake extends SubsystemBase {
    *         down and spinning
    */
   public Command intakeDown() {
+    downTargeted = true;
     return new SequentialCommandGroup(new InstantCommand(() -> setGoal(encoderDownPos)).andThen(intakeDownCommand()));
   }
 
@@ -91,7 +97,9 @@ public class Intake extends SubsystemBase {
    *         up and stop spinning
    */
   public Command intakeUp() {
-    return new SequentialCommandGroup(new InstantCommand(() -> setGoal(encoderConstant + 0.05)).andThen(intakeUpCommand()));
+    
+    return new SequentialCommandGroup(
+        new InstantCommand(() -> setGoal(encoderConstant + 0.05)).andThen(intakeUpCommand()));
   }
 
   /**
@@ -103,9 +111,17 @@ public class Intake extends SubsystemBase {
      * Test deadline v Parrellel
      */
 
-    return Commands.parallel(movingMotor(90), spinMotor(0.32));
+    // 0.32
+    return Commands.parallel(movingMotor(90), spinMotor(0.38));
   }
-
+  public Command intakeMiddle(){
+    return new SequentialCommandGroup(
+        new InstantCommand(() -> setGoal(Math.abs(encoderConstant - encoderDownPos)/2)).andThen(intakeMiddleCommand()));
+  }
+  private Command intakeMiddleCommand(){
+    downTargeted = false;
+    return Commands.parallel(movingMotor(45),spinMotor(0));
+  }
   /**
    * parallel commands to run until they are both done
    * 
@@ -113,10 +129,11 @@ public class Intake extends SubsystemBase {
    */
   private Command intakeUpCommand() {
     // setGoal(encoderConstant);
+    downTargeted = false;
     return Commands.parallel(movingMotor(0), spinMotor(0));
 
   }
-
+  
   /**
    * 
    * @param dutyCycleAmount our duty cycle amount we want the motor spinning by
@@ -154,19 +171,18 @@ public class Intake extends SubsystemBase {
    * 
    */
   private boolean goalPos() {
-
     return isNear(getGoal(), absoluteEncoder.get(), 0.01);
-    
 
   }
+
   /**
    * 
-   * @param valueToCheck the goal 
+   * @param valueToCheck  the goal
    * @param checkingValue the current value
-   * @param tolerance the tolerance in decimal form from percent
+   * @param tolerance     the tolerance in decimal form from percent
    * @return if were near our goal
    */
-  //Currently have it set at 5% tolerance
+  // Currently have it set at 5% tolerance
   private boolean isNear(double valueToCheck, double checkingValue, double tolerance) {
     return Math.abs(valueToCheck - checkingValue) <= tolerance;
 
@@ -174,11 +190,13 @@ public class Intake extends SubsystemBase {
 
   @Override
   public void periodic() {
-    SmartDashboard.putNumber("encoder value", absoluteEncoder.get());
-    SmartDashboard.putNumber("Position of Motor", moveToFloorTalonFX.getPosition().getValueAsDouble());
-    SmartDashboard.putNumber("goal target", getGoal());
 
-    
+    SmartDashboard.putNumber("encoder value", absoluteEncoder.get());
+    SmartDashboard.putNumber("position",moveToFloorTalonFX.getPosition().getValueAsDouble());
+    if(downTargeted == true){
+      if(!isNear(absoluteEncoder.get(), getGoal(), 0.02)){
+      moveToFloorTalonFX.setControl(mRequest.withPosition(moveToFloorTalonFX.getPosition().getValueAsDouble() + 0.05));
+    }}
   }
 
 }

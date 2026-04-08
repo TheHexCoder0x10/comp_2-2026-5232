@@ -96,9 +96,6 @@ public class Shooting extends SubsystemBase {
   @Override
   public void periodic() {
     // This method will be called once per scheduler run
-    SmartDashboard.putNumber("Upper shooter speed", upperShooter.getDutyCycle().getValueAsDouble());
-    SmartDashboard.putNumber("Lower shooter value", lowerShooter.getDutyCycle().getValueAsDouble());
-    SmartDashboard.putNumber("Index shooter speed", indexShooter.getDutyCycle().getValueAsDouble());
-    SmartDashboard.putBoolean("checking motor speed",checkMotorSpeed());
+    
   }
 } 

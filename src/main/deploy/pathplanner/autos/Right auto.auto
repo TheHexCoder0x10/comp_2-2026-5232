@@ -7,13 +7,25 @@
         {
           "type": "path",
           "data": {
-            "pathName": "right1"
+            "pathName": "Right Part 1"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "IntakeDown"
           }
         },
         {
           "type": "path",
           "data": {
-            "pathName": "right2"
+            "pathName": "Right Side part 2"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "Right path part 3"
           }
         }
       ]

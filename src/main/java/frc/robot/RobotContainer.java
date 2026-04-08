@@ -12,6 +12,7 @@ import org.json.simple.parser.ParseException;
 
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.auto.NamedCommands;
 import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.commands.PathfindingCommand;
 import com.pathplanner.lib.path.PathConstraints;
@@ -27,6 +28,8 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.FunctionalCommand;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
+import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
+import edu.wpi.first.wpilibj2.command.WaitCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.robot.generated.Comp2TunerConstants;
@@ -49,7 +52,8 @@ public class RobotContainer {
                                                                                  // motors
         private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
         private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();
-        private final SendableChooser<Command> autochooser;
+        private SendableChooser<Command> autochooser;
+        private final SendableChooser<String> chooser = new SendableChooser<>();
         private final Telemetry logger = new Telemetry(MaxSpeed);
 
         private final CommandXboxController joystick = new CommandXboxController(0);
@@ -57,7 +61,7 @@ public class RobotContainer {
         public final CommandSwerveDrivetrain drivetrainSubsystem = Comp2TunerConstants.createDrivetrain();
 
         // private final Vision visionSubsystem = new Vision(drivetrainSubsystem);
-        private final Auto autoSubsystem = new Auto(drivetrainSubsystem, drive);
+        private final Auto autoSubsystem = new Auto(drivetrainSubsystem);
         // private final Aiming aimingSubsystem = new Aiming(drivetrainSubsystem,
         // drive);
         private final Intake intakeSubsystem = new Intake();;
@@ -65,16 +69,24 @@ public class RobotContainer {
         private final Shooting shooterSubsystem = new Shooting();
 
         public RobotContainer() {
-
+                WaitCommand m = new WaitCommand(5);
+                NamedCommands.registerCommand("IntakeDown", intakeSubsystem.intakeDown());
+                NamedCommands.registerCommand("IntakeUp", intakeSubsystem.intakeUp());
+                NamedCommands.registerCommand("shoot", shooterSubsystem.shootOut());
+                NamedCommands.registerCommand("StopShooting",
+                                new SequentialCommandGroup(m, shooterSubsystem.stopShooting()));
                 configureBindings();
-                autochooser = AutoBuilder.buildAutoChooser("Left blue auto v1");
-                //autochooser.setDefaultOption("v1 ", AutoBuilder.buildAuto("Left blue auto v1"));
-                //SmartDashboard.putData("Auto options", autochooser);
-                SmartDashboard.putString("test",autochooser.getSelected().getName());
-               
-                
+                // method in auto subsystem to pick which auto to run and return string for it
+                autochooser = AutoBuilder.buildAutoChooser();
+                chooser.setDefaultOption("default", autoSubsystem.pickAuto());
+                chooser.addOption("left", "Left auto");
+                chooser.addOption("right", "Right auto");
+                chooser.addOption("Middle to right", "Middle to right");
+                chooser.addOption("Middle to left", "Middle to left");
+                SmartDashboard.putData(chooser);
                 try {
-                        AutoBuilder.pathfindThenFollowPath(PathPlannerPath.fromPathFile("Left blue auto v1"), new PathConstraints(6, 3, 36, 10));
+                        AutoBuilder.pathfindThenFollowPath(PathPlannerPath.fromPathFile(autoSubsystem.pickAuto()),
+                                        new PathConstraints(6, 3, 3, 9));
                 } catch (FileVersionException | IOException | ParseException e) {
                         // TODO Auto-generated catch block
                         e.printStackTrace();
@@ -131,7 +143,7 @@ public class RobotContainer {
 
                 drivetrainSubsystem.registerTelemetry(logger::telemeterize);
                 joystick.x().onTrue(intakeSubsystem.intakeDown());
-                joystick.pov(270).onTrue(intakeSubsystem.intakeUp());
+                joystick.pov(270).onTrue(intakeSubsystem.intakeMiddle());
                 joystick.pov(0).onTrue(shooterSubsystem.shootOut());
                 joystick.pov(90).onTrue(shooterSubsystem.stopShooting());
         }
@@ -147,7 +159,8 @@ public class RobotContainer {
                 // return
                 // Commands.repeatingSequence(autoSubsystem.PickAutoToRun()).unless(()->autoSubsystem.checking()
                 // ==true);
-                return autochooser.getSelected();
+               return AutoBuilder.buildAuto(chooser.getSelected());
+               
         }
 
 }
